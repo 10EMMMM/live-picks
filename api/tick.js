@@ -6,6 +6,7 @@
 //   CRON_SECRET, BUFFER_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
 //   POST_MODE = now (default: publish immediately) | draft (Buffer drafts) | off (log only)
 import { ESPN, SITE, getJSON, boxLookup, gameState, judge, cardData, caption, encode, norm, STAT_PARTS } from './_core.js';
+// note: gameCard()/gameMoment()/gameCaption() are defined at the bottom of this file
 
 export const config = { runtime: 'edge' };
 
@@ -123,5 +124,71 @@ async function run(req) {
       log.push({ player: pick.player, moment: label, error: String(e.message || e) });
     }
   }
+  // ---- game score posters: every game, end of Q1 / halftime / end of Q3 / final ----
+  const gdone = await (await sb(`game_posts?slate=eq.${slate}&select=event_id,moment`)).json();
+  const gposted = new Set((Array.isArray(gdone) ? gdone : []).map((r) => `${r.event_id}|${r.moment}`));
+  for (const ev of live) {
+    const moment = gameMoment(ev);
+    if (!moment || gposted.has(`${ev.id}|${moment}`)) continue;
+    const g = gameCard(ev, moment, slate, picks.player_props, players);
+    const text = gameCaption(g);
+    const row = { slate, event_id: ev.id, moment, matchup: g.matchup, score: `${g.away.s}-${g.home.s}` };
+    if (mode === 'off') { log.push({ game: g.matchup, moment, imageUrl: `${SITE}/gcard/${encode(g)}.png`, posted: false }); continue; }
+    const c = await sb('game_posts?on_conflict=slate,event_id,moment', { method: 'POST', body: JSON.stringify(row),
+      headers: { Prefer: 'resolution=ignore-duplicates,return=representation' } });
+    if (!c.ok || (await c.json()).length !== 1) continue;
+    const key = `game_posts?slate=eq.${slate}&event_id=eq.${ev.id}&moment=eq.${moment}`;
+    try {
+      const imageUrl = `${SITE}/gcard/${encode(g)}.png`;
+      const pre = await fetch(imageUrl);
+      if (!pre.ok) throw new Error(`game card render ${pre.status}`);
+      const post = await bufferPost(text, imageUrl, mode);
+      await sb(key, { method: 'PATCH', body: JSON.stringify({ buffer_id: post.id, image_url: imageUrl, caption: text }) });
+      log.push({ game: g.matchup, moment, buffer: post });
+    } catch (e) {
+      await sb(key, { method: 'DELETE' });
+      log.push({ game: g.matchup, moment, error: String(e.message || e) });
+    }
+  }
   return Response.json({ slate, mode, log });
+}
+
+const clockMin = (c) => { if (!c) return 0; if (c.includes(':')) { const [m, s] = c.split(':'); return +m + +s / 60; } return (+c || 0) / 60; };
+
+// Which quarter-end poster is due now (posted during the break or the first 3 minutes of the next quarter).
+function gameMoment(ev) {
+  const st = ev.status, name = st.type.name, p = st.period || 0, left = clockMin(st.displayClock);
+  if (st.type.state === 'post') return 'final';
+  if (st.type.state !== 'in') return null;
+  const endOf = (n) => (name === 'STATUS_END_PERIOD' && p === n) || (p === n + 1 && left >= 9);
+  if (name === 'STATUS_HALFTIME' || endOf(2)) return 'half';
+  if (endOf(1)) return 'q1';
+  if (endOf(3)) return 'q3';
+  return null;
+}
+
+function gameCard(ev, moment, slate, props, players) {
+  const comp = ev.competitions[0];
+  const t = Object.fromEntries(comp.competitors.map((c) => [c.homeAway, c]));
+  const upto = { q1: 1, half: 2, q3: 3 }[moment];
+  const side = (c) => {
+    const q = (c.linescores || []).map((l) => Math.round(+(l.value ?? l.displayValue) || 0));
+    const qs = upto ? q.slice(0, upto) : q;
+    return { a: c.team.abbreviation, n: c.team.shortDisplayName || c.team.name || '', l: c.team.logo || null,
+      s: upto ? qs.reduce((x, y) => x + y, 0) : Math.round(+c.score || 0), q: qs };
+  };
+  const away = side(t.away), home = side(t.home);
+  const ours = props.filter((p) => { const f = players[norm(p.player)]; return f && (f.gs.home === home.a || f.gs.away === home.a); })
+    .map((p) => `${p.player} ${p.side.toLowerCase()} ${p.line}`);
+  const h = { q1: ['end of', 'q1'], half: ['half', 'time'], q3: ['end of', 'q3'], final: ['final', 'score'] }[moment];
+  const label = { q1: 'end of 1st quarter', half: 'halftime score', q3: 'end of 3rd quarter', final: 'final score' }[moment];
+  return { h, label, away, home, final: moment === 'final', slate, picks: ours, moment, matchup: `${away.a} @ ${home.a}` };
+}
+
+function gameCaption(g) {
+  const when = { q1: 'End of Q1', half: 'Halftime', q3: 'End of Q3', final: 'FINAL' }[g.moment];
+  const leader = g.away.s === g.home.s ? 'All tied' : `${g.away.s > g.home.s ? g.away.n || g.away.a : g.home.n || g.home.a} lead${g.final ? '' : 's'}`;
+  return `🏀 ${when}: ${g.away.a} ${g.away.s} – ${g.home.s} ${g.home.a}\n${g.final ? (g.away.s > g.home.s ? g.away.n || g.away.a : g.home.n || g.home.a) + ' win.' : leader + '.'}` +
+    (g.picks.length ? `\nOur picks in this game: ${g.picks.length}` : '') +
+    `\n\n▶️ Daily picks Shorts: youtube.com/@Houseofsnaplights\n📊 Live tracker: ${SITE}\n#NBA`;
 }
