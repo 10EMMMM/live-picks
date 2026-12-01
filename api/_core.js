@@ -2,6 +2,7 @@
 export const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 export const SITE = 'https://live-picks-plum.vercel.app';
 export const HANDLE = '@houseofsnaplite';
+export const YOUTUBE = 'youtube.com/@Houseofsnaplights';
 
 export const STAT_PARTS = {
   'Points': ['PTS'], 'Rebounds': ['REB'], 'Assists': ['AST'], '3-Pointers Made': ['3PM'],
@@ -133,7 +134,7 @@ export function caption(c) {
   const when = { halftime: 'Halftime check', q4: 'Into the 4th', final: 'Final', decided: 'Decided' }[c.moment] || 'Live';
   return `${icon} ${when}: ${c.player} ${c.side} ${c.line} ${c.stat.toUpperCase()} (${c.odds})\n` +
     `Now: ${c.now} | ${c.score} | ${c.clock}\n${c.meter.charAt(0).toUpperCase() + c.meter.slice(1)}.\n\n` +
-    `Live tracker: ${SITE}\n18+. Not a guarantee. Bet responsibly.`;
+    `▶️ Daily picks Shorts: ${YOUTUBE}\n📊 Live tracker: ${SITE}\n18+. Not a guarantee. Bet responsibly.`;
 }
 
 // base64url so the card data can live in the image URL

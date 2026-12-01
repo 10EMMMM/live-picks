@@ -26,7 +26,7 @@ export default async function handler(req) {
   const st = TONE[c.tone] || TONE.blue;
   const mono = (size, style = {}) => ({ fontFamily: 'Plex', fontSize: size, letterSpacing: size * 0.14, textTransform: 'uppercase', ...style });
 
-  const allText = JSON.stringify(c) + '0123456789–-/·+:.%ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz [] quarterbyrunning';
+  const allText = JSON.stringify(c) + '0123456789–-/·+:.%@▶ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz [] quarterbyrunning';
   const [inter, anton, plex] = await Promise.all([font('Inter+Tight', 900, allText), font('Anton', 400, allText), font('IBM+Plex+Mono', 600, allText)]);
 
   // meter: 10 blocks = the line, up to 12 shown
@@ -105,7 +105,7 @@ export default async function handler(req) {
     h('div', { position: 'absolute', left: 78, bottom: 118, flexDirection: 'column' }, ...meter),
     h('div', { position: 'absolute', left: 78, bottom: 80, ...mono(13, { color: MUTED }) }, c.meter),
     h('div', { position: 'absolute', bottom: 44, left: 0, right: 0, justifyContent: 'center', ...mono(14, { color: '#2a2c31' }) },
-      `@houseofsnaplite · ${c.slate} slate · 18+ · not a guarantee · bet responsibly`),
+      `▶ youtube.com/@Houseofsnaplights · @houseofsnaplite · 18+ · not a guarantee`),
   );
 
   return new ImageResponse(tree, {
