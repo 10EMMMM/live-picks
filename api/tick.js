@@ -234,6 +234,7 @@ function gameCard(ev, moment, slate, props, players) {
     const q = (c.linescores || []).map((l) => Math.round(+(l.value ?? l.displayValue) || 0));
     const qs = upto ? q.slice(0, upto) : q;
     return { a: c.team.abbreviation, n: c.team.shortDisplayName || c.team.name || '', l: c.team.logo || null,
+      c: c.team.color || null, c2: c.team.alternateColor || null,
       s: upto ? qs.reduce((x, y) => x + y, 0) : Math.round(+c.score || 0), q: qs };
   };
   const away = side(t.away), home = side(t.home);

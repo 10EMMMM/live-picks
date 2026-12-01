@@ -25,24 +25,31 @@ export default async function handler(req) {
   const [inter, anton, plex] = await Promise.all([font('Inter+Tight', 900, text), font('Anton', 400, text), font('IBM+Plex+Mono', 600, text)]);
 
   const lead = g.away.s === g.home.s ? null : (g.away.s > g.home.s ? 'away' : 'home');
-  const col = (side) => (lead === side ? BLUE : INK);
+  // team colour of the leader/winner; too-light colours fall back to the alternate, then ink
+  const lum = (hex) => { const n = parseInt(hex, 16); const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
+  const readable = (hex) => hex && /^[0-9a-f]{6}$/i.test(hex) && (0.79 + 0.05) / (lum(hex) + 0.05) >= 3; // >= 3:1 on the paper
+  const teamCol = (t) => (readable(t.c) ? '#' + t.c : readable(t.c2) ? '#' + t.c2 : INK);
+  const ACCENT = lead ? teamCol(g[lead]) : INK;
+  const col = (side) => (lead === side ? ACCENT : INK);
+  const digits = String(g.away.s).length + String(g.home.s).length;
+  const scoreSize = digits >= 6 ? 168 : digits === 5 ? 190 : 210;
   const corner = (pos) => h('div', { position: 'absolute', ...pos, fontFamily: 'Plex', fontSize: 44, color: '#2a2c31' }, '+');
   const bracket = (t, size = 19) => h('div', { alignItems: 'center', ...mono(size) },
     h('div', { width: 12, height: 12, borderTop: `2px solid ${INK}`, borderLeft: `2px solid ${INK}`, marginRight: 14 }), t,
     h('div', { width: 12, height: 12, borderBottom: `2px solid ${INK}`, borderRight: `2px solid ${INK}`, marginLeft: 14 }));
-  const team = (t, side) => h('div', { width: 200, flexDirection: 'column', alignItems: 'center' },
-    h('div', { width: 150, height: 150, alignItems: 'center', justifyContent: 'center', background: lead === side ? BLUE : 'transparent',
-      border: lead === side ? 'none' : `3px solid ${INK}` },
-      t.l ? img(t.l, { width: 120, height: 120 }) : h('div', { fontFamily: 'Anton', fontSize: 56 }, t.a)),
+  const team = (t, side) => h('div', { width: 200, flexDirection: 'column', alignItems: 'center', opacity: lead && lead !== side ? 0.75 : 1 },
+    h('div', { width: 150, height: 150, alignItems: 'center', justifyContent: 'center', background: '#ffffff',
+      border: lead === side ? 'none' : `2px solid ${INK}`, borderBottom: lead === side ? `12px solid ${ACCENT}` : `2px solid ${INK}` },
+      t.l ? img(t.l, { width: 118, height: 118 }) : h('div', { fontFamily: 'Anton', fontSize: 56 }, t.a)),
     h('div', { marginTop: 14, ...mono(16), flexDirection: 'column', alignItems: 'center' }, h('div', {}, t.a), h('div', { fontSize: 13, color: MUTED }, t.n)));
   const nq = Math.max(4, g.away.q.length, g.home.q.length);
   const rows = Array.from({ length: nq }, (_, i) => {
     const a = g.away.q[i], b = g.home.q[i], played = a != null && b != null;
     const label = i < 4 ? String(i + 1) : `OT${i - 3}`;
     return h('div', { alignItems: 'center', height: 58, borderBottom: '2px solid rgba(17,18,20,.55)', opacity: played ? 1 : 0.28 },
-      h('div', { flex: 1, justifyContent: 'center', fontFamily: 'Anton', fontSize: 44, color: played && a > b ? BLUE : INK }, played ? String(a) : '–'),
+      h('div', { flex: 1, justifyContent: 'center', fontFamily: 'Anton', fontSize: 44, color: played && a > b ? teamCol(g.away) : INK, opacity: played && a < b ? 0.5 : 1 }, played ? String(a) : '–'),
       h('div', { width: 40, height: 40, borderRadius: 20, border: `2px solid ${INK}`, alignItems: 'center', justifyContent: 'center', ...mono(16, { letterSpacing: 0 }) }, label),
-      h('div', { flex: 1, justifyContent: 'center', fontFamily: 'Anton', fontSize: 44, color: played && b > a ? BLUE : INK }, played ? String(b) : '–'));
+      h('div', { flex: 1, justifyContent: 'center', fontFamily: 'Anton', fontSize: 44, color: played && b > a ? teamCol(g.home) : INK, opacity: played && b < a ? 0.5 : 1 }, played ? String(b) : '–'));
   });
 
   const tree = h('div', {
@@ -56,13 +63,13 @@ export default async function handler(req) {
     h('div', { position: 'absolute', top: 58, right: 78, alignItems: 'center', ...mono(20) }, 'nba scores',
       h('div', { marginLeft: 10, background: INK, color: PAPER, padding: '4px 10px' }, g.final ? 'FINAL' : 'LIVE')),
     h('div', { position: 'absolute', top: 100, left: 0, right: 0, flexDirection: 'column', alignItems: 'center', fontFamily: 'Inter', fontSize: 236, lineHeight: 0.86, letterSpacing: -15 },
-      h('div', {}, g.h[0]), h('div', { color: BLUE }, g.h[1])),
+      h('div', {}, g.h[0]), h('div', { color: ACCENT }, g.h[1])),
     h('div', { position: 'absolute', top: 560, left: 0, right: 0, justifyContent: 'center' }, bracket(g.label)),
     h('div', { position: 'absolute', top: 620, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
       team(g.away, 'away'),
       h('div', { width: 2, height: 230, borderLeft: `2px dashed ${INK}`, margin: '0 26px' }),
-      h('div', { alignItems: 'baseline', fontFamily: 'Anton', fontSize: 210, lineHeight: 0.9 },
-        h('div', { color: col('away') }, String(g.away.s)), h('div', { fontSize: 140, margin: '0 10px' }, '-'), h('div', { color: col('home') }, String(g.home.s))),
+      h('div', { alignItems: 'baseline', fontFamily: 'Anton', fontSize: scoreSize, lineHeight: 0.9 },
+        h('div', { color: col('away') }, String(g.away.s)), h('div', { fontSize: scoreSize * 0.66, margin: '0 10px' }, '-'), h('div', { color: col('home') }, String(g.home.s))),
       h('div', { width: 2, height: 230, borderLeft: `2px dashed ${INK}`, margin: '0 26px' }),
       team(g.home, 'home')),
     h('div', { position: 'absolute', top: 905, left: 300, width: 480, flexDirection: 'column' },
