@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/card/:d.png", "destination": "/api/card?d=:d" }
+  ],
+  "headers": [
+    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
+  ]
+}
