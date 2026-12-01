@@ -49,6 +49,14 @@ async function bufferPost(text, imageUrl, mode) {
 }
 
 export default async function handler(req) {
+  try {
+    return await run(req);
+  } catch (e) {
+    return Response.json({ error: String(e?.message || e), stack: String(e?.stack || '').split('\n').slice(0, 4) }, { status: 500 });
+  }
+}
+
+async function run(req) {
   const auth = req.headers.get('authorization') || '';
   const key = new URL(req.url).searchParams.get('key');
   if (!process.env.CRON_SECRET || (auth !== `Bearer ${process.env.CRON_SECRET}` && key !== process.env.CRON_SECRET)) {
@@ -87,13 +95,17 @@ export default async function handler(req) {
     if (!moment) continue;
 
     const row = { slate, player: pick.player, moment, status, value };
+    if (mode === 'off') { // test: show what would be posted, write nothing
+      const c = cardData(pick, box, plays, gs, label, slate);
+      log.push({ player: pick.player, moment: label, status, value, imageUrl: `${SITE}/card/${encode(c)}.png`, posted: false });
+      continue;
+    }
     if (!(await claim(row))) continue; // another tick got it first
     try {
       const c = cardData(pick, box, plays, gs, label, slate);
       const imageUrl = `${SITE}/card/${encode(c)}.png`;
       const pre = await fetch(imageUrl); // render + cache before Buffer fetches it
       if (!pre.ok) throw new Error(`card render ${pre.status}`);
-      if (mode === 'off') { log.push({ player: pick.player, moment: label, imageUrl, posted: false }); continue; }
       const post = await bufferPost(caption(c), imageUrl, mode);
       await markPosted(row, { buffer_id: post.id, image_url: imageUrl });
       log.push({ player: pick.player, moment: label, status, value, buffer: post });
