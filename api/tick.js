@@ -169,7 +169,67 @@ async function run(req) {
       log.push({ game: g.matchup, moment, error: String(e.message || e) });
     }
   }
+
+  // ---- player of the game / notable player (rendered by the private potg-renderer GitHub Action) ----
+  try { await potg(slate, live, mode, log); } catch (e) { log.push({ potg: 'error', error: String(e.message || e) }); }
   return Response.json({ slate, mode, log });
+}
+
+async function potg(slate, live, mode, log) {
+  const finals = live.filter((e) => e.status.type.state === 'post');
+  if (!finals.length) return;
+  // 1) ask the renderer once per finished game (it renders every final of the slate each run)
+  const jobs = await (await sb(`potg_jobs?slate=eq.${slate}&select=event_id`)).json();
+  const asked = new Set((Array.isArray(jobs) ? jobs : []).map((j) => j.event_id));
+  const fresh = finals.filter((e) => !asked.has(e.id));
+  if (fresh.length && process.env.GITHUB_TOKEN && mode !== 'off') {
+    for (const e of fresh) {
+      await sb('potg_jobs?on_conflict=slate,event_id', { method: 'POST', body: JSON.stringify({ slate, event_id: e.id }),
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } });
+    }
+    const r = await fetch('https://api.github.com/repos/10EMMMM/potg-renderer/dispatches', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'live-picks-tick' },
+      body: JSON.stringify({ event_type: 'potg', client_payload: { date: slate } }),
+    });
+    log.push({ potg: 'render requested', games: fresh.map((e) => e.shortName), github: r.status });
+    if (r.status >= 300) for (const e of fresh) await sb(`potg_jobs?slate=eq.${slate}&event_id=eq.${e.id}`, { method: 'DELETE' }); // retry later
+  }
+  // 2) post every rendered poster that is not posted yet
+  const mr = await fetch(`${SITE}/cards/potg/${slate}/manifest.json?v=${Date.now()}`, { cache: 'no-store' });
+  if (!mr.ok) return;
+  const { posters = [] } = await mr.json();
+  const done = await (await sb(`potg_posts?slate=eq.${slate}&select=event_id,role`)).json();
+  const posted = new Set((Array.isArray(done) ? done : []).map((d) => `${d.event_id}|${d.role}`));
+  for (const p of posters) {
+    if (posted.has(`${p.event_id}|${p.role}`)) continue;
+    const imageUrl = `${SITE}/${p.image}`;
+    const text = potgCaption(p);
+    if (mode === 'off') { log.push({ potg: p.name, role: p.role, imageUrl, posted: false }); continue; }
+    const row = { slate, event_id: p.event_id, role: p.role, player: p.name, team: p.team, image_url: imageUrl, caption: text };
+    const c = await sb('potg_posts?on_conflict=slate,event_id,role', { method: 'POST', body: JSON.stringify(row),
+      headers: { Prefer: 'resolution=ignore-duplicates,return=representation' } });
+    if (!c.ok || (await c.json()).length !== 1) continue;
+    const key = `potg_posts?slate=eq.${slate}&event_id=eq.${p.event_id}&role=eq.${p.role}`;
+    try {
+      const head = await fetch(imageUrl, { method: 'HEAD' });
+      if (!head.ok) throw new Error(`poster not served yet (${head.status})`);
+      const post = await bufferPost(text, imageUrl, mode);
+      await sb(key, { method: 'PATCH', body: JSON.stringify({ buffer_id: post.id }) });
+      log.push({ potg: p.name, role: p.role, buffer: post });
+    } catch (e) {
+      await sb(key, { method: 'DELETE' });
+      log.push({ potg: p.name, role: p.role, error: String(e.message || e) });
+    }
+  }
+}
+
+function potgCaption(p) {
+  const head = p.role === 'potg' ? `🏆 Player of the Game: ${p.name} (${p.team})` : `⭐ Notable Player: ${p.name} (${p.team}), in the loss`;
+  const extra = [p.stl >= 3 && `${p.stl} STL`, p.blk >= 3 && `${p.blk} BLK`].filter(Boolean).join(' · ');
+  const badge = (p.badges || [])[0];
+  return `${head}\n${p.pts} PTS · ${p.reb} REB · ${p.ast} AST${extra ? ' · ' + extra : ''} · ${p.fg} FG\n` +
+    `${p.score}${badge ? `\n${badge.charAt(0).toUpperCase() + badge.slice(1)}` : ''}\n\n▶️ Daily picks Shorts: youtube.com/@Houseofsnaplights\n#NBA`;
 }
 
 // Is a pick-play update due? Only for lines >= 4 (small lines like 0.5 steals would trigger on every play).
