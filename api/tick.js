@@ -33,8 +33,16 @@ const release = (row) => sb(`live_posts?slate=eq.${encodeURIComponent(row.slate)
 const markPosted = (row, patch) => sb(`live_posts?slate=eq.${encodeURIComponent(row.slate)}&player=eq.${encodeURIComponent(row.player)}&moment=eq.${row.moment}`,
   { method: 'PATCH', body: JSON.stringify(patch) });
 
+// Global spacing (anti-spam): every X post across all types needs a slot; at most 1 per POST_GAP_SECONDS (default 90).
+async function takeSlot() {
+  const gap = Math.max(30, parseInt(process.env.POST_GAP_SECONDS || '90', 10) || 90);
+  const r = await sb('rpc/take_post_slot', { method: 'POST', body: JSON.stringify({ min_gap_seconds: gap }) });
+  return r.ok && (await r.json()) === true;
+}
+
 async function bufferPost(text, imageUrl, mode) {
-  const input = { text, channelId: BUFFER_CHANNEL, schedulingType: 'automatic', mode: mode === 'now' ? 'shareNow' : 'addToQueue' };
+  if (mode === 'now' && !(await takeSlot())) throw new Error('waiting for posting slot (spacing)');
+  const input ={ text, channelId: BUFFER_CHANNEL, schedulingType: 'automatic', mode: mode === 'now' ? 'shareNow' : 'addToQueue' };
   if (imageUrl) input.assets = [{ image: { url: imageUrl } }];
   if (mode === 'draft') input.saveToDraft = true;
   const q = `mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) {
@@ -274,12 +282,13 @@ const STAT_SHORT_TXT = { 'Points': 'PTS', 'Rebounds': 'REB', 'Assists': 'AST', '
 
 const clockMin = (c) => { if (!c) return 0; if (c.includes(':')) { const [m, s] = c.split(':'); return +m + +s / 60; } return (+c || 0) / 60; };
 
-// Which quarter-end poster is due now (posted during the break or the first 3 minutes of the next quarter).
+// Which quarter-end poster is due now: during the break or any time in the next quarter (the poster always
+// shows the score AT the end of that quarter from the linescores, so a post delayed by spacing is still exact).
 function gameMoment(ev) {
-  const st = ev.status, name = st.type.name, p = st.period || 0, left = clockMin(st.displayClock);
+  const st = ev.status, name = st.type.name, p = st.period || 0;
   if (st.type.state === 'post') return 'final';
   if (st.type.state !== 'in') return null;
-  const endOf = (n) => (name === 'STATUS_END_PERIOD' && p === n) || (p === n + 1 && left >= 9);
+  const endOf = (n) => (name === 'STATUS_END_PERIOD' && p === n) || p === n + 1;
   if (name === 'STATUS_HALFTIME' || endOf(2)) return 'half';
   if (endOf(1)) return 'q1';
   if (endOf(3)) return 'q3';
