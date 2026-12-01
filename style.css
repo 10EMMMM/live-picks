@@ -83,14 +83,16 @@ body { font-family: 'Inter Tight', system-ui, sans-serif; color: var(--ink); min
 .meter-text { font-size: 11px; color: var(--muted); }
 
 .quarters { margin-top: 12px; }
-.qrow { display: grid; grid-template-columns: 1fr 44px 1fr; align-items: center; height: 34px; border-bottom: 2px solid var(--rule); }
+.qrow { display: grid; grid-template-columns: 44px 1fr 40px 1fr 44px; align-items: center; height: 34px; border-bottom: 2px solid var(--rule); }
+.qrow .t { font: 400 20px 'Anton', sans-serif; text-align: center; opacity: .4; }
+.qrow .t.won { opacity: 1; } .qrow .t.mine.won { color: var(--st); }
 .qrow:last-child { border-bottom: none; }
 .qrow.dim { opacity: .28; }
 .qrow .v { font: 400 24px 'Anton', sans-serif; text-align: center; }
 .qrow .v.hot { color: var(--green); } .qrow .v.cold { color: var(--red); }
 .qrow .q { width: 26px; height: 26px; margin: auto; border: 2px solid var(--ink); border-radius: 50%;
   font: 600 11px/22px 'IBM Plex Mono', monospace; text-align: center; }
-.qhead { display: grid; grid-template-columns: 1fr 44px 1fr; font-size: 10px; color: var(--muted); text-align: center; }
+.qhead { display: grid; grid-template-columns: 44px 1fr 40px 1fr 44px; font-size: 10px; color: var(--muted); text-align: center; }
 
 .game { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 14px;
   padding-bottom: 12px; border-bottom: 2px dashed var(--ink); }

@@ -52,6 +52,8 @@ function gameState(summary) {
     state: st.type.state, period: st.period || 0, clock: st.displayClock || '', detail: st.type.shortDetail || '',
     home: t.home.team.abbreviation, away: t.away.team.abbreviation,
     homeScore: t.home.score || '0', awayScore: t.away.score || '0',
+    homeQ: (t.home.linescores || []).map((l) => num(l.displayValue)),
+    awayQ: (t.away.linescores || []).map((l) => num(l.displayValue)),
   };
 }
 
@@ -112,9 +114,10 @@ function cardHTML(v, big = false) {
     p.side === 'UNDER' ? `${gap.toFixed(1).replace(/\.0$/, '')} of room left` : `needs ${gap + 0.5} more`;
   let quarters = '';
   if (v.quarters) {
-    quarters = `<div class="quarters"><div class="qhead mono"><span>${short}</span><span></span><span>running</span></div>` +
-      v.quarters.map((q) => `<div class="qrow${q.played ? '' : ' dim'}"><span class="v ${q.tone}">${q.played ? q.value : '–'}</span>` +
-        `<span class="q">${q.label}</span><span class="v">${q.played ? q.running : '–'}</span></div>`).join('') + '</div>';
+    const tc = (mine, other, cls) => `<span class="t ${cls}${mine != null && other != null && mine > other ? ' won' : ''}">${mine ?? '–'}</span>`;
+    quarters = `<div class="quarters"><div class="qhead mono"><span>${esc(v.team)}</span><span>${short}</span><span></span><span>running</span><span>${esc(v.opp)}</span></div>` +
+      v.quarters.map((q) => `<div class="qrow${q.played ? '' : ' dim'}">${tc(q.team, q.opp, 'mine')}<span class="v ${q.tone}">${q.played ? q.value : '–'}</span>` +
+        `<span class="q">${q.label}</span><span class="v">${q.played ? q.running : '–'}</span>${tc(q.opp, q.team, 'opp')}</div>`).join('') + '</div>';
   }
   let game;
   if (v.gs) {
@@ -147,13 +150,16 @@ function buildView(pick, box, plays, gs) {
   const pp = perPeriod(plays, box.id);
   const lastQ = gs.state === 'post' ? Math.max(4, ...Object.keys(pp).map(Number)) : gs.period;
   const quarters = []; let running = 0;
+  const isHome = gs.home === box.team;
+  const mineQ = isHome ? gs.homeQ : gs.awayQ, oppQ = isHome ? gs.awayQ : gs.homeQ;
   for (let q = 1; q <= Math.max(4, lastQ); q++) {
     const val = parts.reduce((s, k) => s + (pp[q]?.[k] || 0), 0), played = q <= lastQ;
     if (played) running += val;
     const perQ = pick.line / 4, hot = pick.side === 'UNDER' ? val <= perQ : val >= perQ;
-    quarters.push({ label: q <= 4 ? `Q${q}` : `OT${q - 4}`, value: val, running, played, tone: played ? (hot ? 'hot' : 'cold') : '' });
+    quarters.push({ label: q <= 4 ? `Q${q}` : `OT${q - 4}`, value: val, running, played, tone: played ? (hot ? 'hot' : 'cold') : '',
+      team: played ? mineQ[q - 1] : undefined, opp: played ? oppQ[q - 1] : undefined });
   }
-  return { pick, box, gs, value, quarters, status: judge(pick, value, gs) };
+  return { pick, box, gs, value, quarters, status: judge(pick, value, gs), team: box.team, opp: isHome ? gs.away : gs.home };
 }
 
 async function refresh(data) {
