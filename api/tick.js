@@ -34,8 +34,8 @@ const markPosted = (row, patch) => sb(`live_posts?slate=eq.${encodeURIComponent(
   { method: 'PATCH', body: JSON.stringify(patch) });
 
 async function bufferPost(text, imageUrl, mode) {
-  const input = { text, channelId: BUFFER_CHANNEL, schedulingType: 'automatic', mode: mode === 'now' ? 'shareNow' : 'addToQueue',
-    assets: [{ image: { url: imageUrl } }] };
+  const input = { text, channelId: BUFFER_CHANNEL, schedulingType: 'automatic', mode: mode === 'now' ? 'shareNow' : 'addToQueue' };
+  if (imageUrl) input.assets = [{ image: { url: imageUrl } }];
   if (mode === 'draft') input.saveToDraft = true;
   const q = `mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) {
     ... on PostActionSuccess { post { id status } } ... on MutationError { message } } }`;
@@ -101,7 +101,26 @@ async function run(req) {
     else if (!decided && gs.state === 'in' && gs.period >= 4 && !has(pick.player, 'q4')) { moment = label = 'q4'; }
     else if (!decided && gs.state === 'in' && gs.period < 4 && (gs.name === 'STATUS_HALFTIME' || gs.period >= 3)
              && !has(pick.player, 'halftime')) { moment = label = 'halftime'; }
-    if (!moment) continue;
+    if (!moment) {
+      // ---- pick-play updates: a play pushed the pick close to the line (text post, max 2 per pick) ----
+      const pp = pickPlay(pick, value, gs, has);
+      if (pp) {
+        const row = { slate, player: pick.player, moment: pp.moment, status, value };
+        if (mode === 'off') { log.push({ player: pick.player, moment: pp.moment, text: pickPlayText(pick, value, gs, plays, box, pp), posted: false }); continue; }
+        if (!(await claim(row))) continue;
+        if (pp.moment === 'warn2' && !has(pick.player, 'warn1')) await claim({ ...row, moment: 'warn1' }); // skip the softer warning
+        try {
+          const text = pickPlayText(pick, value, gs, plays, box, pp);
+          const post = await bufferPost(text, null, mode);
+          await markPosted(row, { buffer_id: post.id, caption: text });
+          log.push({ player: pick.player, moment: pp.moment, value, buffer: post });
+        } catch (e) {
+          await release(row);
+          log.push({ player: pick.player, moment: pp.moment, error: String(e.message || e) });
+        }
+      }
+      continue;
+    }
 
     const row = { slate, player: pick.player, moment, status, value };
     if (mode === 'off') { // test: show what would be posted, write nothing
@@ -152,6 +171,46 @@ async function run(req) {
   }
   return Response.json({ slate, mode, log });
 }
+
+// Is a pick-play update due? Only for lines >= 4 (small lines like 0.5 steals would trigger on every play).
+export function pickPlay(pick, value, gs, has) {
+  if (gs.state !== 'in' || pick.line < 4 || value <= 0) return null;
+  const room = pick.side === 'UNDER' ? pick.line - value : pick.line + 0.5 - value; // under: room left; over: still needed
+  if (room <= 0) return null; // decided, handled elsewhere
+  const soft = Math.max(3, Math.round(pick.line * 0.2));
+  if (room <= 1 && !has(pick.player, 'warn2')) return { moment: 'warn2', room };
+  if (room <= soft && !has(pick.player, 'warn1') && !has(pick.player, 'warn2')) return { moment: 'warn1', room };
+  return null;
+}
+
+export function pickPlayText(pick, value, gs, plays, box, pp) {
+  // the last play that moved this pick's stat (made shot / assist / rebound / steal / block), not subs or fouls
+  const parts = STAT_PARTS[pick.stat] || [];
+  const moved = (p) => {
+    const ids = (p.participants || []).map((x) => x.athlete?.id);
+    const typ = (p.type?.text || '').toLowerCase(), txt = (p.text || '').toLowerCase();
+    if (p.scoringPlay && ids[0] === box.id) return parts.includes('PTS') || (parts.includes('3PM') && p.scoreValue === 3);
+    if (p.scoringPlay && ids[1] === box.id) return parts.includes('AST');
+    if (typ.includes('rebound') && ids[0] === box.id) return parts.includes('REB');
+    if (txt.includes('steal') && ids[1] === box.id) return parts.includes('STL');
+    if (txt.includes('block') && ids[1] === box.id) return parts.includes('BLK');
+    return false;
+  };
+  const last = [...(plays || [])].reverse().find(moved);
+  const play = last ? (last.text || '').replace(/\s+/g, ' ').trim() : '';
+  const stat = STAT_SHORT_TXT[pick.stat] || pick.stat;
+  const under = pick.side === 'UNDER';
+  const icon = under ? (pp.moment === 'warn2' ? '🚨' : '⚠️') : (pp.moment === 'warn2' ? '🔥' : '👀');
+  const status = under
+    ? `${+pp.room.toFixed(1)} of room left on the UNDER`
+    : `needs ${pp.room} more for the OVER`;
+  const clock = `${gs.awayScore === undefined ? '' : `${gs.away} ${gs.awayScore} – ${gs.homeScore} ${gs.home}`} · ${gs.detail}`;
+  return `${icon} ${play || pick.player}\n` +
+    `${pick.player}: ${value} / ${pick.line} ${stat} (${pick.side} ${pick.line}, ${pick.odds})\n` +
+    `${status} · ${clock}\n\n▶️ youtube.com/@Houseofsnaplights\n📊 ${SITE}`;
+}
+const STAT_SHORT_TXT = { 'Points': 'PTS', 'Rebounds': 'REB', 'Assists': 'AST', '3-Pointers Made': '3PM', 'Steals': 'STL', 'Blocks': 'BLK',
+  'Pts + Ast': 'P+A', 'Pts + Reb': 'P+R', 'Reb + Ast': 'R+A', 'Pts + Reb + Ast': 'PRA' };
 
 const clockMin = (c) => { if (!c) return 0; if (c.includes(':')) { const [m, s] = c.split(':'); return +m + +s / 60; } return (+c || 0) / 60; };
 
