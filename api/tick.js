@@ -152,9 +152,11 @@ async function run(req) {
     }
   }
   // ---- game score posters: every game, end of Q1 / halftime / end of Q3 / final ----
-  const gdone = await (await sb(`game_posts?slate=eq.${slate}&select=event_id,moment`)).json();
+  // paused 2026-12-01 (user: picks-only posting). Re-enable with Vercel env SCORES_ENABLED=1.
+  const scoresOn = process.env.SCORES_ENABLED === '1';
+  const gdone = scoresOn ? await (await sb(`game_posts?slate=eq.${slate}&select=event_id,moment`)).json() : [];
   const gposted = new Set((Array.isArray(gdone) ? gdone : []).map((r) => `${r.event_id}|${r.moment}`));
-  for (const ev of live) {
+  for (const ev of scoresOn ? live : []) {
     const moment = gameMoment(ev);
     if (!moment || gposted.has(`${ev.id}|${moment}`)) continue;
     const g = gameCard(ev, moment, slate, picks.player_props, players);
