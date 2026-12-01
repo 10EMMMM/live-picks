@@ -113,8 +113,9 @@ async function run(req) {
       const imageUrl = `${SITE}/card/${encode(c)}.png`;
       const pre = await fetch(imageUrl); // render + cache before Buffer fetches it
       if (!pre.ok) throw new Error(`card render ${pre.status}`);
-      const post = await bufferPost(caption(c), imageUrl, mode);
-      await markPosted(row, { buffer_id: post.id, image_url: imageUrl });
+      const text = caption(c);
+      const post = await bufferPost(text, imageUrl, mode);
+      await markPosted(row, { buffer_id: post.id, image_url: imageUrl, caption: text });
       log.push({ player: pick.player, moment: label, status, value, buffer: post });
     } catch (e) {
       await release(row); // retry next minute
