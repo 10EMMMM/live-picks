@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>My Bets · Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;800;900&family=Anton&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .gate { max-width: 420px; margin: 40px auto; text-align: center; }
+  .gate input { width: 100%; font: 600 16px 'IBM Plex Mono', monospace; padding: 12px; border: 2px solid var(--ink); background: rgba(240,241,244,.8); margin: 14px 0; }
+  .gate button, .linkbtn { font: 600 13px 'IBM Plex Mono', monospace; letter-spacing: .12em; text-transform: uppercase; background: var(--ink); color: var(--paper); border: 0; padding: 10px 16px; cursor: pointer; }
+  .money { display: flex; justify-content: center; gap: 26px; flex-wrap: wrap; margin-top: 18px; }
+  .money div { text-align: center; } .money b { display: block; font: 400 44px 'Anton', sans-serif; }
+  .money span { font-size: 11px; color: var(--muted); }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  .bet-meta { display: flex; justify-content: space-between; font-size: 11px; margin-top: 10px; color: #2a2c31; }
+</style>
+</head>
+<body>
+<div class="paper" aria-hidden="true"></div>
+<main class="wrap">
+  <header class="top">
+    <span class="corner tl">+</span><span class="corner tr">+</span>
+    <div class="brand mono">arenaplus · private <b id="liveTag">LIVE</b></div>
+    <h1 class="headline"><span>my</span><span class="accent">bets</span></h1>
+    <p class="bracket mono" id="slateLabel">enter access code</p>
+    <section class="tally" aria-label="Record">
+      <div class="tally-side"><span class="mono">won</span></div>
+      <div class="tally-score"><span class="w" id="tW">0</span><span class="dash">-</span><span class="l" id="tL">0</span></div>
+      <div class="tally-side"><span class="mono">lost</span></div>
+    </section>
+    <p class="tally-sub mono" id="tallySub"></p>
+    <section class="money mono" id="money"></section>
+  </header>
+
+  <section class="gate" id="gate" hidden>
+    <p class="mono">Access code (Supabase → 00_Reserve → Vault → <b>arena_view_code</b>)</p>
+    <input id="code" type="password" autocomplete="off" placeholder="paste access code">
+    <button id="go">Open my bets</button>
+    <p class="mono" id="gateMsg" style="color:var(--red);margin-top:10px"></p>
+  </section>
+
+  <p class="bracket mono section-label">every bet · live</p>
+  <section id="grid" class="grid" aria-live="polite"></section>
+
+  <footer class="foot mono">
+    <p id="updated"></p>
+    <p>Private page: not linked anywhere, not indexed. Stakes are % of bankroll. Official results are in your ArenaPlus bet history.</p>
+    <p><button class="linkbtn" id="forget">Forget access code on this device</button></p>
+  </footer>
+</main>
+<script src="arena.js"></script>
+</body>
+</html>
