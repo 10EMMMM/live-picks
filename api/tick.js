@@ -207,7 +207,7 @@ export function pickPlayText(pick, value, gs, plays, box, pp) {
   const clock = `${gs.awayScore === undefined ? '' : `${gs.away} ${gs.awayScore} – ${gs.homeScore} ${gs.home}`} · ${gs.detail}`;
   return `${icon} ${play || pick.player}\n` +
     `${pick.player}: ${value} / ${pick.line} ${stat} (${pick.side} ${pick.line}, ${pick.odds})\n` +
-    `${status} · ${clock}\n\n▶️ youtube.com/@Houseofsnaplights\n📊 ${SITE}`;
+    `${status} · ${clock}\n\n▶️ youtube.com/@Houseofsnaplights`;
 }
 const STAT_SHORT_TXT = { 'Points': 'PTS', 'Rebounds': 'REB', 'Assists': 'AST', '3-Pointers Made': '3PM', 'Steals': 'STL', 'Blocks': 'BLK',
   'Pts + Ast': 'P+A', 'Pts + Reb': 'P+R', 'Reb + Ast': 'R+A', 'Pts + Reb + Ast': 'PRA' };
@@ -249,5 +249,5 @@ function gameCaption(g) {
   const leader = g.away.s === g.home.s ? 'All tied' : `${g.away.s > g.home.s ? g.away.n || g.away.a : g.home.n || g.home.a} lead${g.final ? '' : 's'}`;
   return `🏀 ${when}: ${g.away.a} ${g.away.s} – ${g.home.s} ${g.home.a}\n${g.final ? (g.away.s > g.home.s ? g.away.n || g.away.a : g.home.n || g.home.a) + ' win.' : leader + '.'}` +
     (g.picks.length ? `\nOur picks in this game: ${g.picks.length}` : '') +
-    `\n\n▶️ Daily picks Shorts: youtube.com/@Houseofsnaplights\n📊 Live tracker: ${SITE}\n#NBA`;
+    `\n\n▶️ Daily picks Shorts: youtube.com/@Houseofsnaplights\n#NBA`;
 }
