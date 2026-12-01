@@ -62,7 +62,8 @@ async function run(req) {
   if (!process.env.CRON_SECRET || (auth !== `Bearer ${process.env.CRON_SECRET}` && key !== process.env.CRON_SECRET)) {
     return new Response('unauthorized', { status: 401 });
   }
-  const mode = (process.env.POST_MODE || 'now').toLowerCase();
+  const rawMode = (process.env.POST_MODE || 'now').trim().toLowerCase();
+  const mode = ['now', 'draft', 'queue', 'off'].includes(rawMode) ? rawMode : 'off'; // typo → safe test mode
   if (new URL(req.url).searchParams.get('check')) { // setup check: can we reach Supabase + Buffer? (writes nothing)
     const s = await sb('live_posts?select=slate&limit=1');
     const b = await fetch('https://api.buffer.com', { method: 'POST',
