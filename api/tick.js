@@ -106,8 +106,9 @@ async function run(req) {
     const decided = status === 'cashed' || status === 'lost';
     let moment = null, label = null;
     if (decided && !has(pick.player, 'decided')) { moment = 'decided'; label = gs.state === 'post' ? 'final' : 'decided'; }
-    else if (!decided && gs.state === 'in' && gs.period >= 4 && !has(pick.player, 'q4')) { moment = label = 'q4'; }
-    else if (!decided && gs.state === 'in' && gs.period < 4 && (gs.name === 'STATUS_HALFTIME' || gs.period >= 3)
+    // halftime / start-of-Q4 check-ins dropped 2026-12-01 (X ~50 posts/24h cap). Re-enable with CHECKINS_ENABLED=1.
+    else if (process.env.CHECKINS_ENABLED === '1' && !decided && gs.state === 'in' && gs.period >= 4 && !has(pick.player, 'q4')) { moment = label = 'q4'; }
+    else if (process.env.CHECKINS_ENABLED === '1' && !decided && gs.state === 'in' && gs.period < 4 && (gs.name === 'STATUS_HALFTIME' || gs.period >= 3)
              && !has(pick.player, 'halftime')) { moment = label = 'halftime'; }
     if (!moment) {
       // ---- pick-play updates: a play pushed the pick close to the line (text post, max 2 per pick) ----
