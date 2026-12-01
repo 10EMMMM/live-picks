@@ -179,7 +179,10 @@ async function run(req) {
   }
 
   // ---- player of the game / notable player (rendered by the private potg-renderer GitHub Action) ----
-  try { await potg(slate, live, mode, log); } catch (e) { log.push({ potg: 'error', error: String(e.message || e) }); }
+  // paused 2026-12-01 (user: focus on picks + analysis). Re-enable with Vercel env POTG_ENABLED=1.
+  if (process.env.POTG_ENABLED === '1') {
+    try { await potg(slate, live, mode, log); } catch (e) { log.push({ potg: 'error', error: String(e.message || e) }); }
+  }
   return Response.json({ slate, mode, log });
 }
 
