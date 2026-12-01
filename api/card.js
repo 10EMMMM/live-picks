@@ -68,8 +68,9 @@ export default async function handler(req) {
     h('div', { position: 'absolute', top: 58, right: 78, alignItems: 'center', ...mono(20) }, 'value picks',
       h('div', { marginLeft: 10, background: INK, color: PAPER, padding: '4px 10px' }, c.clock === 'final' ? 'FINAL' : 'LIVE')),
     // headline
-    h('div', { position: 'absolute', top: 100, left: 0, right: 0, flexDirection: 'column', alignItems: 'center', fontFamily: 'Inter', fontSize: 236, lineHeight: 0.86, letterSpacing: -15 },
-      h('div', {}, c.h[0]), h('div', { color: st }, c.h[1])),
+    h('div', { position: 'absolute', top: 100, left: 0, right: 0, flexDirection: 'column', alignItems: 'center', fontFamily: 'Inter',
+      fontSize: Math.max(...c.h.map((w) => w.length)) > 5 ? 190 : 236, lineHeight: 0.86, letterSpacing: -15 },
+      h('div', {}, c.h[0]), h('div', { color: st, marginTop: /[gjpqy]/.test(c.h[0]) ? -8 : -44 }, c.h[1])),
     // tech notes
     h('div', { position: 'absolute', top: 300, right: 70, flexDirection: 'column', alignItems: 'flex-end', ...mono(15, { color: MUTED, lineHeight: 1.5 }) },
       ...[`line ${c.line}`, `odds ${c.odds}`, `hit chance ${c.hit}`, `status: ${c.status.replace('_', ' ')}`].map((t) => h('div', {}, t))),

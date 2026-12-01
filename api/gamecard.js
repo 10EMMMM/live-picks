@@ -63,7 +63,7 @@ export default async function handler(req) {
     h('div', { position: 'absolute', top: 58, right: 78, alignItems: 'center', ...mono(20) }, 'nba scores',
       h('div', { marginLeft: 10, background: INK, color: PAPER, padding: '4px 10px' }, g.final ? 'FINAL' : 'LIVE')),
     h('div', { position: 'absolute', top: 100, left: 0, right: 0, flexDirection: 'column', alignItems: 'center', fontFamily: 'Inter', fontSize: 236, lineHeight: 0.86, letterSpacing: -15 },
-      h('div', {}, g.h[0]), h('div', { color: ACCENT }, g.h[1])),
+      h('div', {}, g.h[0]), h('div', { color: ACCENT, marginTop: -44 }, g.h[1])),
     h('div', { position: 'absolute', top: 560, left: 0, right: 0, justifyContent: 'center' }, bracket(g.label)),
     h('div', { position: 'absolute', top: 620, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
       team(g.away, 'away'),
