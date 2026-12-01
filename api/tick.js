@@ -63,6 +63,13 @@ async function run(req) {
     return new Response('unauthorized', { status: 401 });
   }
   const mode = (process.env.POST_MODE || 'now').toLowerCase();
+  if (new URL(req.url).searchParams.get('check')) { // setup check: can we reach Supabase + Buffer? (writes nothing)
+    const s = await sb('live_posts?select=slate&limit=1');
+    const b = await fetch('https://api.buffer.com', { method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.BUFFER_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: '{ account { id } }' }) });
+    return Response.json({ mode, supabase: s.status, buffer: b.status, ok: s.ok && b.ok });
+  }
   const log = [];
   const picks = await getJSON(`${SITE}/data/picks.json?v=${Date.now()}`);
   const slate = picks.slate_date_et;
